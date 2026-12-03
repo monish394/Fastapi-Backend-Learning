@@ -15,7 +15,7 @@ USERS_DATA = [
     {
         "username": "monish",
         "email": "monish@filmreview.com",
-        "password": "hashed_password_123",
+        "password": "monish@123",
         "role": "admin",
     },
     {

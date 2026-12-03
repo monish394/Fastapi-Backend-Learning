@@ -1,11 +1,40 @@
+# Virtual environments
 .venv/
+**/.venv/
+venv/
+env/
+
+# Python compiled bytecode & cache
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Git metadata
 .git/
+.gitignore
 .github/
+
+# Test cache and coverage reports
 .pytest_cache/
+**/.pytest_cache/
 .coverage
 htmlcov/
+
+# Local data and runner artifacts
+floci-data/
+worker_events.db
+predeployment-runner/dist/
+
+# Workspace separation
+film-review-frontend/
+node_modules/
+
+# OS and log files
 .DS_Store
+*.log

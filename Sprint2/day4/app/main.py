@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 import uuid
@@ -13,7 +14,8 @@ from app.config import request_id_ctx, settings, setup_logging
 from app.database.connection import AsyncSessionLocal, engine
 from app.database.redis_client import close_redis, init_redis, redis_client
 from app.handlers.exception_handlers import register_exception_handlers
-from app.routes import auth_routes, film_routes, review_routes, ui_routes
+from app.routes import auth_routes, film_routes, review_routes, storage_routes, ui_routes
+from app.services.event_publisher import event_publisher
 
 
 # Initialize structured JSON logging
@@ -31,6 +33,11 @@ async def lifespan(app: FastAPI):
         await init_redis()
     except Exception as e:
         logger.warning("==> [STARTUP] Redis connection check deferred or failed: %s", str(e))
+
+    try:
+        await asyncio.to_thread(event_publisher.init_queue)
+    except Exception as e:
+        logger.warning("==> [STARTUP] SQS event publisher initialization deferred or failed: %s", str(e))
 
     yield
 
@@ -131,6 +138,7 @@ async def health_check(response: Response) -> Dict[str, Any]:
 app.include_router(film_routes.router, prefix="/api/v1")
 app.include_router(review_routes.router, prefix="/api/v1")
 app.include_router(auth_routes.router, prefix="/api/v1")
+app.include_router(storage_routes.router, prefix="/api/v1")
 
 # Register server-rendered HTML UI router under /ui prefix
 app.include_router(ui_routes.router, prefix="/ui")
@@ -139,4 +147,5 @@ app.include_router(ui_routes.router, prefix="/ui")
 app.include_router(film_routes.router, include_in_schema=False)
 app.include_router(review_routes.router, include_in_schema=False)
 app.include_router(auth_routes.router, include_in_schema=False)
+app.include_router(storage_routes.router, include_in_schema=False)
 

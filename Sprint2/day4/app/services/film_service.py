@@ -315,17 +315,7 @@ class FilmService:
         return True
 
 
-# Backward-compatible function aliases
-list_films = FilmService.list_films
-list_films_paginated = FilmService.list_films_paginated
-list_films_cursor = FilmService.list_films_cursor
-retrieve_film = FilmService.retrieve_film
-add_film = FilmService.add_film
-filter_films = FilmService.filter_films
-modify_film = FilmService.modify_film
-soft_remove_film = FilmService.soft_remove_film
-remove_film = FilmService.remove_film
-invalidate_film_cache = FilmService.invalidate_film_cache
+
 
 
 async def recalculate_film_statistics(film_id: UUID) -> None:

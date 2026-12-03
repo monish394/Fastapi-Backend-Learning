@@ -1,44 +1,56 @@
 {% if films and films|length > 0 %}
 <div class="film-grid">
     {% for film in films %}
-    <div class="film-card">
-        <div class="film-top">
-            <div class="film-header">
-                <h3 class="film-title">{{ film.title }}</h3>
-                <span class="film-year">{{ film.release_year }}</span>
-            </div>
+    <a href="http://localhost:3000/films/{{ film.id }}" target="_top" class="film-card-link" style="text-decoration: none; color: inherit; display: flex; flex-direction: column;">
+        <div class="film-card" style="width: 100%; height: 100%; cursor: pointer;">
+            <div class="film-top">
+                <div class="film-header">
+                    <h3 class="film-title">{{ film.title }}</h3>
+                    <span class="film-year">{{ film.release_year }}</span>
+                </div>
 
-            {% if film.director or film.hero %}
-            <div class="film-people">
-                {% if film.director %}
-                <div class="film-people-row">
-                    <span class="film-people-label">Dir:</span>
-                    <span class="film-people-val">{{ film.director }}</span>
+                {% if film.director or film.hero %}
+                <div class="film-people">
+                    {% if film.director %}
+                    <div class="film-people-row">
+                        <span class="film-people-label">Dir:</span>
+                        <span class="film-people-val">{{ film.director }}</span>
+                    </div>
+                    {% endif %}
+                    {% if film.hero %}
+                    <div class="film-people-row">
+                        <span class="film-people-label">Star:</span>
+                        <span class="film-people-val">{{ film.hero }}</span>
+                    </div>
+                    {% endif %}
                 </div>
                 {% endif %}
-                {% if film.hero %}
-                <div class="film-people-row">
-                    <span class="film-people-label">Star:</span>
-                    <span class="film-people-val">{{ film.hero }}</span>
-                </div>
-                {% endif %}
             </div>
-            {% endif %}
-        </div>
 
-        <div class="film-meta">
-            <span class="film-genre">{{ film.genre }}</span>
-            <div class="film-rating">
-                <span class="star-icon">★</span>
-                {% if film.average_rating is not none and film.average_rating != "N/A" %}
-                    <span class="rating-num">{{ "%.1f"|format(film.average_rating) if film.average_rating is number else film.average_rating }}</span>
-                    <span style="color: var(--text-muted); font-size: 0.72rem;">/10</span>
-                {% else %}
-                    <span class="rating-na">Unrated</span>
-                {% endif %}
+            <div class="film-meta">
+                <span class="film-genre">{{ film.genre }}</span>
+                <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                    <div class="film-rating">
+                        <span class="star-icon">★</span>
+                        {% if film.average_rating is not none and film.average_rating != "N/A" %}
+                            <span class="rating-num">{{ "%.1f"|format(film.average_rating) if film.average_rating is number else film.average_rating }}</span>
+                            <span style="color: var(--text-muted); font-size: 0.72rem;">/10</span>
+                        {% else %}
+                            <span class="rating-na">Unrated</span>
+                        {% endif %}
+                    </div>
+                    <span style="font-size: 0.75rem; color: #d4d4d8; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); padding: 0.2rem 0.55rem; border-radius: 9999px; font-weight: 500;">
+                        {{ film.review_count }} {{ "review" if film.review_count == 1 else "reviews" }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="film-action" style="margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; font-weight: 600; color: #c084fc;">
+                <span>View Details & Reviews</span>
+                <span style="font-size: 0.95rem;">→</span>
             </div>
         </div>
-    </div>
+    </a>
     {% endfor %}
 </div>
 {% else %}

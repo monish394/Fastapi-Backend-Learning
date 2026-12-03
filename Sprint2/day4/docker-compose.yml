@@ -3,26 +3,47 @@ services:
     image: postgres:16-alpine
     container_name: film_review_db_day4
     restart: always
+    stop_grace_period: 3s
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in day4/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in day4/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in day4/.env}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Set POSTGRES_USER in day4/.env} -d ${POSTGRES_DB:?Set POSTGRES_DB in day4/.env}"]
       interval: 3s
       timeout: 5s
-      retries: 5
+      retries: 20
+      start_period: 45s
+
+  test-db:
+    image: postgres:16-alpine
+    container_name: film_review_test_db_day4
+    restart: always
+    stop_grace_period: 3s
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in day4/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in day4/.env}
+      POSTGRES_DB: film_review_test
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Set POSTGRES_USER in day4/.env} -d film_review_test"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
 
   redis:
     image: redis:7-alpine
     container_name: film_review_redis_day4
     restart: always
+    stop_grace_period: 3s
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -34,27 +55,60 @@ services:
   web:
     build: .
     container_name: film_review_api_day4
+    stop_grace_period: 3s
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./app:/app/app
+      - ./tests:/app/tests
       - ./alembic:/app/alembic
       - ./alembic.ini:/app/alembic.ini
       - ./.env:/app/.env
       - ./entrypoint.sh:/app/entrypoint.sh
+      - ./pre_deployment.sh:/app/pre_deployment.sh
+      - ./pre_deployment.py:/app/pre_deployment.py
+      - ./worker.py:/app/worker.py
     env_file:
       - .env
     environment:
       - PYTHONUNBUFFERED=1
+      - SKIP_STARTUP_TESTS=1
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - TEST_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:?Set POSTGRES_USER in day4/.env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in day4/.env}@test-db:5432/film_review_test
       - REDIS_URL=redis://redis:6379/0
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_SECRETS_ENDPOINT_URL=http://host.docker.internal:4566
+      - AWS_S3_ENDPOINT_URL=http://host.docker.internal:4566
+      - S3_BUCKET_NAME=film-review-storage
+      - AWS_SQS_ENDPOINT_URL=http://host.docker.internal:4566
+      - SQS_QUEUE_NAME=review-events
     depends_on:
       db:
+        condition: service_healthy
+      test-db:
         condition: service_healthy
       redis:
         condition: service_healthy
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
+  floci:
+    profiles:
+      - local-floci
+    image: floci/floci:latest
+    container_name: film_review_floci_day4
+    restart: unless-stopped
+    ports:
+      - "4566:4566"
+    environment:
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    volumes:
+      - ./floci-data:/app/data
 volumes:
   postgres_data:
+  postgres_test_data:
   redis_data:

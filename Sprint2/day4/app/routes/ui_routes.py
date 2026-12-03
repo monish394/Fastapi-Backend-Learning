@@ -57,6 +57,7 @@ async def search_films_fragment(
             "director": film.director,
             "hero": film.hero,
             "average_rating": ratings_map.get(film.id),
+            "review_count": film.review_count or 0,
         })
 
 

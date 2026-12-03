@@ -1,0 +1,112 @@
+name: filmservice
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: film_review_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dev_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-film_review}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dev_user} -d ${POSTGRES_DB:-film_review}"]
+      interval: 3s
+      timeout: 5s
+      retries: 5
+    networks:
+      - film_review_net
+
+  test-db:
+    image: postgres:16-alpine
+    container_name: film_review_test_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dev_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password}
+      POSTGRES_DB: film_review_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dev_user} -d film_review_test"]
+      interval: 3s
+      timeout: 5s
+      retries: 5
+    networks:
+      - film_review_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: film_review_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 5
+    networks:
+      - film_review_net
+
+  api:
+    build:
+      context: ./day4
+      dockerfile: Dockerfile
+    container_name: film_review_api
+    restart: unless-stopped
+    stop_grace_period: 3s
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - SKIP_STARTUP_TESTS=1
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-dev_user}:${POSTGRES_PASSWORD:-dev_password}@db:5432/${POSTGRES_DB:-film_review}
+      - TEST_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-dev_user}:${POSTGRES_PASSWORD:-dev_password}@test-db:5432/film_review_test
+      - REDIS_URL=redis://redis:6379/0
+      - ALLOWED_CORS_ORIGINS=http://localhost:3000
+      - TOKEN_SECRET_KEY=${TOKEN_SECRET_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      test-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - film_review_net
+
+  frontend:
+    build:
+      context: ./film-review-frontend
+      dockerfile: Dockerfile
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}
+        NEXT_PUBLIC_API_UI_URL: http://localhost:${API_PORT:-8000}/ui/films
+        BACKEND_HEALTHCHECK_URL: http://host.docker.internal:${API_PORT:-8000}/health
+    container_name: film_review_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:${API_PORT:-8000}
+      - NEXT_PUBLIC_API_UI_URL=http://localhost:${API_PORT:-8000}/ui/films
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - film_review_net
+
+networks:
+  film_review_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

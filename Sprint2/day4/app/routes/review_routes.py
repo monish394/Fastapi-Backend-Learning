@@ -12,6 +12,7 @@ from app.handlers import review_handler
 from app.models.user import User
 from app.schemas.pagination_schemas import PaginatedResponse
 from app.schemas.review_schemas import ReviewCreate, ReviewResponse, ReviewUpdate
+from app.services.event_publisher import event_publisher
 from app.services.film_service import recalculate_film_statistics
 
 router = APIRouter(tags=["Reviews"])
@@ -74,6 +75,7 @@ async def create_film_review(
     review_data["user_id"] = current_user.id
     created_review = await review_handler.handle_create_review_for_film(db, film_id, review_data)
     background_tasks.add_task(recalculate_film_statistics, film_id)
+    background_tasks.add_task(event_publisher.publish_review_created, created_review.id)
     return created_review
 
 
@@ -85,17 +87,20 @@ async def create_film_review(
 async def update_review(
     review_id: UUID,
     payload: ReviewUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role("admin", "critic")),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewResponse:
     review_data = payload.model_dump(exclude_unset=True)
-    return await review_handler.handle_update_review(
+    updated_review = await review_handler.handle_update_review(
         db=db,
         review_id=review_id,
         review_data=review_data,
         current_user_id=current_user.id,
         current_user_role=current_user.role,
     )
+    background_tasks.add_task(event_publisher.publish_review_updated, updated_review.id)
+    return updated_review
 
 
 @router.delete(

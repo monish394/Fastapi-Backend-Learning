@@ -17,6 +17,9 @@ from app.exceptions.domain_exceptions import (
     TokenExpiredError,
     UserAlreadyExistsError,
     UserNotFoundError,
+    StorageFileNotFoundError,
+    StorageBucketNotFoundError,
+    StorageError,
 )
 
 logger = logging.getLogger("app.exception_handler")
@@ -178,8 +181,53 @@ async def access_denied_handler(
     )
 
 
+async def storage_file_not_found_handler(
+    request: Request, exc: StorageFileNotFoundError
+) -> JSONResponse:
+    logger.warning("Storage file not found: %s", exc.message)
+    return JSONResponse(
+        status_code=404,
+        content={
+            "type": exc.error_type,
+            "message": exc.message,
+            "detail": exc.detail,
+        },
+    )
+
+
+async def storage_bucket_not_found_handler(
+    request: Request, exc: StorageBucketNotFoundError
+) -> JSONResponse:
+    logger.error("Storage bucket not found: %s", exc.message)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "type": exc.error_type,
+            "message": exc.message,
+            "detail": exc.detail,
+        },
+    )
+
+
+async def storage_error_handler(
+    request: Request, exc: StorageError
+) -> JSONResponse:
+    logger.error("Storage error: %s", exc.message)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "type": exc.error_type,
+            "message": exc.message,
+            "detail": exc.detail,
+        },
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Registers all centralized domain exception handlers with the FastAPI application."""
+    app.add_exception_handler(StorageFileNotFoundError, storage_file_not_found_handler)
+    app.add_exception_handler(StorageBucketNotFoundError, storage_bucket_not_found_handler)
+    app.add_exception_handler(StorageError, storage_error_handler)
     app.add_exception_handler(AccessDeniedException, access_denied_handler)
     app.add_exception_handler(FilmAlreadyExistsError, film_already_exists_handler)
     app.add_exception_handler(ReviewAlreadyExistsError, review_already_exists_handler)

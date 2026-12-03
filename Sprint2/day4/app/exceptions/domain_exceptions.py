@@ -198,3 +198,39 @@ class AccessDeniedException(Exception):
         self.message = f"Access denied. Your role '{role}' is not allowed."
         super().__init__(self.message)
 
+
+class StorageFileNotFoundError(DomainException):
+    """Raised when a requested file cannot be found in S3 storage."""
+
+    def __init__(self, file_id: Any, detail: Optional[str] = None) -> None:
+        self.file_id = file_id
+        super().__init__(
+            message=f"File with identifier '{file_id}' not found.",
+            detail=detail or f"File with identifier '{file_id}' was not found in storage.",
+            error_type="FileNotFound",
+        )
+
+
+class StorageBucketNotFoundError(DomainException):
+    """Raised when the configured S3 storage bucket does not exist."""
+
+    def __init__(self, bucket_name: str, detail: Optional[str] = None) -> None:
+        self.bucket_name = bucket_name
+        super().__init__(
+            message=f"Storage bucket '{bucket_name}' not found.",
+            detail=detail or f"Storage bucket '{bucket_name}' does not exist.",
+            error_type="BucketNotFound",
+        )
+
+
+class StorageError(DomainException):
+    """Raised when a general S3 storage operation fails."""
+
+    def __init__(self, message: str, detail: Optional[str] = None) -> None:
+        super().__init__(
+            message=message,
+            detail=detail or message,
+            error_type="StorageError",
+        )
+
+
